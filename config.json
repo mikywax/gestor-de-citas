@@ -1,0 +1,9 @@
+{
+  "server": "localhost",
+  "port": 1433,
+  "instanceName": "",
+  "database": "CentroMedicoLindavista",
+  "user": "app_centromedico",
+  "password": "CentroMedico#2026",
+  "encrypt": false
+}

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Centro Médico Lindavista · Gestor de Citas</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f9; color: #1f2937; margin: 0; padding: 20px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    h1, h2, h3 { margin-top: 0; color: #0f4c81; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    input, select, button { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    button { background: #0f4c81; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0b3960; }
+    button.sec { background: #64748b; }
+    button.danger { background: #b91c1c; }
+    button.ok { background: #15803d; }
+    button.sm { width: auto; padding: 5px 10px; font-size: 12px; margin-right: 4px; }
+    .msg { padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+    .err { background: #fee2e2; color: #991b1b; }
+    .inf { background: #dcfce7; color: #166534; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; }
+    .hidden { display: none; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <h1>Centro Médico Lindavista</h1>
+    <div id="user-bar" class="hidden">
+      <span id="user-label" style="margin-right:10px;font-weight:600;"></span>
+      <button class="sec sm" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div id="alert" class="msg hidden"></div>
+
+  <!-- VISTA DE ACCESO -->
+  <div id="auth-view" class="grid">
+    <div class="card">
+      <h2>Iniciar sesión</h2>
+      <form onsubmit="login(event)">
+        <p><label>Correo</label><input id="l-correo" type="email" value="ana.ramirez@correo.mx" required /></p>
+        <p><label>Contraseña</label><input id="l-pass" type="password" value="Paciente123" required /></p>
+        <button type="submit">Entrar</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Registro de paciente</h2>
+      <form onsubmit="registrar(event)">
+        <div class="grid">
+          <div><label>Nombre *</label><input id="r-nombre" required /></div>
+          <div><label>Apellido paterno *</label><input id="r-ap" required /></div>
+          <div><label>Apellido materno</label><input id="r-am" /></div>
+          <div><label>Fecha nacimiento *</label><input id="r-fnac" type="date" required /></div>
+          <div><label>Sexo *</label><select id="r-sexo"><option value="F">Femenino</option><option value="M">Masculino</option></select></div>
+          <div><label>CURP (18 caracteres) *</label><input id="r-curp" maxlength="18" required /></div>
+          <div><label>Teléfono (10 dígitos) *</label><input id="r-tel" maxlength="10" required /></div>
+          <div><label>Correo *</label><input id="r-correo" type="email" required /></div>
+          <div><label>Contraseña *</label><input id="r-pass" type="password" placeholder="Mayús, minús, número (8+)" required /></div>
+          <div><label>Contacto emergencia *</label><input id="r-cen" required /></div>
+          <div><label>Tel. emergencia (10 díg.) *</label><input id="r-cet" maxlength="10" required /></div>
+        </div>
+        <p><button type="submit">Crear cuenta</button></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- PANEL INFORMATIVO OTROS ROLES -->
+  <div id="staff-view" class="card hidden">
+    <h2>Panel informativo</h2>
+    <p id="staff-info"></p>
+  </div>
+
+  <!-- VISTA PACIENTE -->
+  <div id="patient-view" class="hidden">
+    <div class="card">
+      <h2>Agendar nueva cita</h2>
+      <div class="grid">
+        <div>
+          <label>1. Especialidad</label>
+          <select id="s-esp" onchange="cargarDoctores()"><option value="">Selecciona...</option></select>
+        </div>
+        <div>
+          <label>2. Doctor</label>
+          <select id="s-doc" onchange="cargarFechas()"><option value="">Selecciona especialidad...</option></select>
+        </div>
+        <div>
+          <label>3. Fecha disponible</label>
+          <select id="s-fecha" onchange="cargarHorarios()"><option value="">Selecciona doctor...</option></select>
+        </div>
+        <div>
+          <label>4. Horario (30 min)</label>
+          <select id="s-hora"><option value="">Selecciona fecha...</option></select>
+        </div>
+      </div>
+      <p style="margin-top:12px;"><button onclick="agendar()">Confirmar cita</button></p>
+    </div>
+
+    <div class="card">
+      <h2>Mis citas</h2>
+      <div class="grid" style="margin-bottom:12px;">
+        <div><label>Desde</label><input id="f-desde" type="date" /></div>
+        <div><label>Hasta</label><input id="f-hasta" type="date" /></div>
+        <div><label>Estatus</label><select id="f-est"><option value="">Todos</option></select></div>
+        <div style="align-self:end;"><button class="sec" onclick="cargarCitas()">Filtrar</button></div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th><th>Fecha y hora</th><th>Especialidad / Doctor</th><th>Ubicación</th>
+              <th>Costo / Línea pago</th><th>Estatus</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="citas-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function notify(txt, isErr = false) {
+  const el = $('alert');
+  el.textContent = txt;
+  el.className = 'msg ' + (isErr ? 'err' : 'inf');
+  el.classList.remove('hidden');
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Error en la petición');
+  return data;
+}
+
+async function init() {
+  try {
+    const me = await api('/api/me');
+    $('auth-view').classList.add('hidden');
+    $('user-bar').classList.remove('hidden');
+    $('user-label').textContent = `${me.nombre} (${me.rol})`;
+    if (me.rol !== 'PACIENTE') {
+      $('staff-view').classList.remove('hidden');
+      $('staff-info').textContent = `Sesión iniciada como ${me.nombre} (${me.correo}) con rol ${me.rol}. En esta entrega las operaciones de citas están habilitadas únicamente para el perfil PACIENTE.`;
+      return;
+    }
+    $('patient-view').classList.remove('hidden');
+    await Promise.all([cargarEspecialidades(), cargarEstatus(), cargarCitas()]);
+  } catch {
+    $('auth-view').classList.remove('hidden');
+    $('patient-view').classList.add('hidden');
+    $('staff-view').classList.add('hidden');
+    $('user-bar').classList.add('hidden');
+  }
+}
+
+async function login(e) {
+  e.preventDefault();
+  try {
+    await api('/api/login', { method: 'POST', body: { correo: $('l-correo').value, contrasena: $('l-pass').value } });
+    $('alert').classList.add('hidden');
+    await init();
+  } catch (err) { notify(err.message, true); }
+}
+
+async function logout() {
+  await api('/api/logout', { method: 'POST' });
+  $('alert').classList.add('hidden');
+  await init();
+}
+
+async function registrar(e) {
+  e.preventDefault();
+  try {
+    const r = await api('/api/registro', {
+      method: 'POST',
+      body: {
+        nombre: $('r-nombre').value, apellido_paterno: $('r-ap').value, apellido_materno: $('r-am').value,
+        fecha_nacimiento: $('r-fnac').value, sexo: $('r-sexo').value, curp: $('r-curp').value,
+        telefono: $('r-tel').value, correo: $('r-correo').value, contrasena: $('r-pass').value,
+        contacto_emergencia_nombre: $('r-cen').value, contacto_emergencia_tel: $('r-cet').value
+      }
+    });
+    notify(`Paciente registrado con ID #${r.id_paciente}. Ya puedes iniciar sesión.`);
+    e.target.reset();
+  } catch (err) { notify(err.message, true); }
+}
+
+async function cargarEspecialidades() {
+  const list = await api('/api/especialidades');
+  $('s-esp').innerHTML = '<option value="">Selecciona...</option>' +
+    list.map(x => `<option value="${x.id_especialidad}">${x.nombre} ($${x.costo})</option>`).join('');
+}
+
+async function cargarDoctores() {
+  const id = $('s-esp').value;
+  $('s-fecha').innerHTML = '<option value="">Selecciona doctor...</option>';
+  $('s-hora').innerHTML = '<option value="">Selecciona fecha...</option>';
+  if (!id) { $('s-doc').innerHTML = '<option value="">Selecciona especialidad...</option>'; return; }
+  const list = await api(`/api/doctores?especialidad=${id}`);
+  $('s-doc').innerHTML = '<option value="">Selecciona...</option>' +
+    list.map(d => `<option value="${d.id_doctor}">${d.doctor} · ${d.sucursal} (Cons. ${d.consultorio}, ${d.hora_entrada}-${d.hora_salida})</option>`).join('');
+}
+
+async function cargarFechas() {
+  const id = $('s-doc').value;
+  $('s-hora').innerHTML = '<option value="">Selecciona fecha...</option>';
+  if (!id) { $('s-fecha').innerHTML = '<option value="">Selecciona doctor...</option>'; return; }
+  try {
+    const res = await api(`/api/fechas?doctor=${id}`);
+    $('alert').classList.add('hidden');
+    $('s-fecha').innerHTML = '<option value="">Selecciona...</option>' +
+      res.fechas.map(f => `<option value="${f.fecha}">${f.fecha} (${f.horarios_libres} disponibles)</option>`).join('');
+  } catch (err) {
+    $('s-fecha').innerHTML = '<option value="">No disponible</option>';
+    notify(err.message, true);
+  }
+}
+
+async function cargarHorarios() {
+  const doc = $('s-doc').value, fecha = $('s-fecha').value;
+  if (!doc || !fecha) { $('s-hora').innerHTML = '<option value="">Selecciona fecha...</option>'; return; }
+  const horas = await api(`/api/horarios?doctor=${doc}&fecha=${fecha}`);
+  $('s-hora').innerHTML = '<option value="">Selecciona...</option>' +
+    horas.map(h => `<option value="${h}">${h}</option>`).join('');
+}
+
+async function agendar() {
+  try {
+    const res = await api('/api/citas', {
+      method: 'POST',
+      body: { id_doctor: Number($('s-doc').value), fecha: $('s-fecha').value, hora: $('s-hora').value }
+    });
+    notify(`Cita agendada con éxito. Folio #${res.folio_cita}. Recuerda pagarla antes de 8 horas.`);
+    $('s-esp').value = '';
+    $('s-doc').innerHTML = '<option value="">Selecciona especialidad...</option>';
+    $('s-fecha').innerHTML = '<option value="">Selecciona doctor...</option>';
+    $('s-hora').innerHTML = '<option value="">Selecciona fecha...</option>';
+    await cargarCitas();
+  } catch (err) { notify(err.message, true); }
+}
+
+async function cargarEstatus() {
+  const list = await api('/api/estatus');
+  $('f-est').innerHTML = '<option value="">Todos</option>' +
+    list.map(e => `<option value="${e.id_estatus}">${e.nombre}</option>`).join('');
+}
+
+async function cargarCitas() {
+  const q = new URLSearchParams();
+  if ($('f-desde').value) q.set('desde', $('f-desde').value);
+  if ($('f-hasta').value) q.set('hasta', $('f-hasta').value);
+  if ($('f-est').value) q.set('estatus', $('f-est').value);
+  const list = await api('/api/citas?' + q.toString());
+  $('citas-body').innerHTML = list.map(c => `
+    <tr>
+      <td><strong>#${c.folio_cita}</strong></td>
+      <td>${c.fecha}<br>${c.hora} - ${c.hora_fin}</td>
+      <td>${c.especialidad}<br><small>${c.doctor}</small></td>
+      <td>${c.ubicacion}</td>
+      <td>$${c.costo}<br><small>${c.linea_pago}</small></td>
+      <td>${c.estatus}${c.monto_devuelto > 0 ? `<br><small>Devuelto: $${c.monto_devuelto} (${c.porcentaje_devuelto}%)</small>` : ''}</td>
+      <td>
+        <button class="sec sm" onclick="verComprobante(${c.folio_cita})">Comprobante</button>
+        ${c.id_estatus === 1 ? `<button class="ok sm" onclick="pagar(${c.folio_cita})">Pagar</button>` : ''}
+        ${(c.id_estatus === 1 || c.id_estatus === 2) && c.es_futura ? `<button class="danger sm" onclick="cancelar(${c.folio_cita})">Cancelar</button>` : ''}
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="7">Sin citas registradas.</td></tr>';
+}
+
+async function verComprobante(folio) {
+  try {
+    const c = await api(`/api/citas/${folio}`);
+    alert(`COMPROBANTE CITA #${c.folio_cita}\nPaciente: ${c.paciente}\nDoctor: ${c.doctor} (${c.especialidad})\nFecha: ${c.fecha} de ${c.hora} a ${c.hora_fin}\nUbicación: ${c.ubicacion}\nCosto: $${c.costo} · Línea de pago: ${c.linea_pago}\nLímite pago: ${c.limite_pago}\nEstatus: ${c.estatus}`);
+  } catch (err) { notify(err.message, true); }
+}
+
+async function pagar(folio) {
+  try {
+    await api(`/api/citas/${folio}/pagar`, { method: 'POST' });
+    notify(`Cita #${folio} pagada correctamente.`);
+    await cargarCitas();
+  } catch (err) { notify(err.message, true); }
+}
+
+async function cancelar(folio) {
+  try {
+    const prev = await api(`/api/citas/${folio}/cancelacion`);
+    const aviso = prev.pagada
+      ? `Esta cita está pagada. Si cancelas ahora se te devolverá el ${prev.porcentaje}% ($${prev.monto_devolver}). ¿Confirmas cancelar?`
+      : `Esta cita aún no está pagada. ¿Confirmas cancelar el folio #${folio}?`;
+    if (!confirm(aviso)) return;
+    const res = await api(`/api/citas/${folio}/cancelar`, { method: 'POST' });
+    notify(`Cita #${folio} cancelada. Devolución aplicada: $${res.monto_devuelto} (${res.porcentaje}%).`);
+    await cargarCitas();
+  } catch (err) { notify(err.message, true); }
+}
+
+init();
+</script>
+</body>
+</html>
